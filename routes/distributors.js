@@ -86,7 +86,7 @@ router.get('/:id', async (req, res) => {
 // ─── POST / — Create new distributor ─────────────────────────────────
 router.post('/', async (req, res) => {
   try {
-    const { distributorId, name, area, mobileNo, password, credits } = req.body;
+    const { distributorId, name, area, mobileNo, password, androidCredits, appleCredits, iosCredits, credits } = req.body;
 
     if (!distributorId || !name || !mobileNo || !password) {
       return res.status(400).json({
@@ -125,13 +125,22 @@ router.post('/', async (req, res) => {
       });
     }
 
+    let aCredits = typeof androidCredits === 'number' ? androidCredits : 0;
+    let iCredits = typeof iosCredits === 'number' ? iosCredits : (typeof appleCredits === 'number' ? appleCredits : 0);
+    
+    if (aCredits === 0 && iCredits === 0 && typeof credits === 'number') {
+      aCredits = credits;
+    }
+
     const distributor = await Distributor.create({
       distributorId: formattedId,
       name: name.trim(),
       area: area ? area.trim() : '',
       mobileNo: mobileNo.trim(),
       password,
-      credits: typeof credits === 'number' ? credits : 50,
+      androidCredits: aCredits,
+      iosCredits: iCredits,
+      credits: aCredits + iCredits,
     });
 
     return res.status(201).json({
@@ -152,7 +161,7 @@ router.post('/', async (req, res) => {
 // ─── PUT /:id/credits — Add/Deduct distributor credits ───────────────
 router.put('/:id/credits', async (req, res) => {
   try {
-    const { amount } = req.body;
+    const { amount, platform } = req.body;
     if (typeof amount !== 'number' || amount === 0) {
       return res.status(400).json({
         success: false,
@@ -160,6 +169,8 @@ router.put('/:id/credits', async (req, res) => {
         data: {},
       });
     }
+
+    const targetPlatform = (platform === 'ios' || platform === 'apple') ? 'ios' : 'android';
 
     const distributor = await Distributor.findById(req.params.id);
     if (!distributor) {
@@ -170,13 +181,20 @@ router.put('/:id/credits', async (req, res) => {
       });
     }
 
-    distributor.credits = (distributor.credits || 0) + amount;
-    if (distributor.credits < 0) distributor.credits = 0;
+    if (targetPlatform === 'ios') {
+      distributor.iosCredits = (distributor.iosCredits || 0) + amount;
+      if (distributor.iosCredits < 0) distributor.iosCredits = 0;
+    } else {
+      distributor.androidCredits = (distributor.androidCredits || 0) + amount;
+      if (distributor.androidCredits < 0) distributor.androidCredits = 0;
+    }
+    distributor.credits = (distributor.androidCredits || 0) + (distributor.iosCredits || 0);
+
     await distributor.save();
 
     return res.status(200).json({
       success: true,
-      message: `Distributor credits updated. New balance: ${distributor.credits}`,
+      message: `Distributor ${targetPlatform} credits updated. New total balance: ${distributor.credits}`,
       data: { distributor: distributor.toJSON() },
     });
   } catch (error) {

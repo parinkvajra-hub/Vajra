@@ -37,6 +37,14 @@ const distributorSchema = new mongoose.Schema(
       type: Number,
       default: 50,
     },
+    androidCredits: {
+      type: Number,
+      default: 0,
+    },
+    iosCredits: {
+      type: Number,
+      default: 0,
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -67,6 +75,9 @@ distributorSchema.methods.comparePassword = async function (candidatePassword) {
 distributorSchema.methods.toJSON = function () {
   const obj = this.toObject();
   delete obj.password;
+  obj.androidCredits = obj.androidCredits || 0;
+  obj.iosCredits = obj.iosCredits || 0;
+  obj.credits = obj.androidCredits + obj.iosCredits;
   return obj;
 };
 

@@ -236,10 +236,11 @@ router.put('/:id/credits', async (req, res) => {
       }
 
       // Check distributor has enough credits if adding
-      if (amount > 0 && (distributorDoc.credits || 0) < amount) {
+      const distPlatformCredits = targetPlatform === 'ios' ? (distributorDoc.iosCredits || 0) : (distributorDoc.androidCredits || 0);
+      if (amount > 0 && distPlatformCredits < amount) {
         return res.status(400).json({
           success: false,
-          message: `Insufficient distributor credits. You have ${distributorDoc.credits || 0} credits remaining.`,
+          message: `Insufficient distributor ${targetPlatform} credits. You have ${distPlatformCredits} ${targetPlatform} credits remaining.`,
           data: {},
         });
       }
@@ -263,8 +264,14 @@ router.put('/:id/credits', async (req, res) => {
 
     // Deduct/Add back from distributor balance
     if (distributorDoc) {
-      distributorDoc.credits = (distributorDoc.credits || 0) - amount;
-      if (distributorDoc.credits < 0) distributorDoc.credits = 0;
+      if (targetPlatform === 'ios') {
+        distributorDoc.iosCredits = (distributorDoc.iosCredits || 0) - amount;
+        if (distributorDoc.iosCredits < 0) distributorDoc.iosCredits = 0;
+      } else {
+        distributorDoc.androidCredits = (distributorDoc.androidCredits || 0) - amount;
+        if (distributorDoc.androidCredits < 0) distributorDoc.androidCredits = 0;
+      }
+      distributorDoc.credits = (distributorDoc.androidCredits || 0) + (distributorDoc.iosCredits || 0);
       await distributorDoc.save();
     }
 
